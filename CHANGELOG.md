@@ -1,3 +1,10 @@
+# 0.6.0
+
+- `--url <address>` for the client and `tunnelr add`: the address visitors
+  open, printed when the tunnel opens. `{port}` is replaced with the public
+  port, as in `--url 'https://srv41-{port}.wykr.es'` for the free HTTPS
+  addresses of mikr.us. Saved connections keep it and `tunnelr ls` shows it
+
 # 0.5.0
 
 - Breaking change: tunnelr keeps everything in `~/.tunnelr`. The default key

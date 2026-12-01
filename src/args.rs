@@ -12,6 +12,8 @@ pub struct Args {
     pub uninstall: bool,
     pub auth: Option<String>,
     pub to: Option<String>,
+    /// `--url`, the address visitors open, `{port}` is the public port.
+    pub url: Option<String>,
     pub bind: Option<String>,
     pub port: Vec<String>,
     /// `--tunnel-port`, the server's long name for `-p`.
@@ -43,6 +45,7 @@ fn option(name: &str) -> Option<(&'static str, Kind)> {
         "uninstall" => ("uninstall", Kind::Flag(|a| a.uninstall = true)),
         "auth" | "a" => ("auth", Kind::Value(|a, v| a.auth = Some(v))),
         "to" => ("to", Kind::Value(|a, v| a.to = Some(v))),
+        "url" => ("url", Kind::Value(|a, v| a.url = Some(v))),
         "bind" => ("bind", Kind::Value(|a, v| a.bind = Some(v))),
         "port" | "p" => ("port", Kind::Value(|a, v| a.port.push(v))),
         "tunnel-port" => ("tunnel-port", Kind::Value(|a, v| a.tunnel_port = Some(v))),
@@ -112,11 +115,13 @@ mod tests {
     #[test]
     fn parses_options_and_positionals() {
         let args =
-            parse_str("vps:2500 -p 3000 --port=4000 -p5000 -a ~/k --to=10.0.0.2 --debug").unwrap();
+            parse_str("vps:2500 -p 3000 --port=4000 -p5000 -a ~/k --to=10.0.0.2 --url https://{port}.x --debug")
+                .unwrap();
         assert_eq!(args.positional, vec!["vps:2500"]);
         assert_eq!(args.port, vec!["3000", "4000", "5000"]);
         assert_eq!(args.auth.as_deref(), Some("~/k"));
         assert_eq!(args.to.as_deref(), Some("10.0.0.2"));
+        assert_eq!(args.url.as_deref(), Some("https://{port}.x"));
         assert!(args.debug);
 
         let args =

@@ -31,6 +31,7 @@ pub fn execute() {
             let extra: Vec<String> = [
                 c.auth.as_ref().map(|auth| format!("-a {auth}")),
                 c.to.as_ref().map(|to| format!("--to {to}")),
+                c.url.as_ref().map(|url| format!("--url {url}")),
             ]
             .into_iter()
             .flatten()

@@ -103,6 +103,59 @@ Congratulations, you have your own tunnel server! It survives reboots.
 Now `203.0.113.10:30185` reaches port 3000 on your machine. Keep the command
 running, `Ctrl+C` closes the tunnel.
 
+## mikr.us step by step
+
+[mikr.us](https://mikr.us) is a cheap VPS that works well with tunnelr. It also
+gives you HTTPS for free, with no domain and no certificate to set up.
+
+1. Order a VPS (choose Debian). The welcome email and the
+   [panel](https://mikr.us/panel/) show the server name, like `srv41`, and its
+   ports on the shared IPv4. For a VPS with ID 185 they are:
+
+   - `10185` - SSH
+   - `20185` - use it as the tunnel port
+   - `30185` - use it as the public port
+
+2. Log in and start the server. You are root, so no `sudo` is needed:
+
+   ```bash
+   ssh root@srv41.mikr.us -p 10185
+   curl -fsSL adam.sobaniec.com/tunnelr/install.sh | bash
+   tunnelr server -p 20185
+   ```
+
+   Save the key it prints in `~/.tunnelr/key` on your machine.
+
+3. On your machine, open the tunnel to your app on port 3000:
+
+   ```bash
+   tunnelr srv41.mikr.us:20185 -p 30185:3000
+   ```
+
+   The app is now at `http://srv41.mikr.us:30185`.
+
+4. Open `https://srv41-30185.wykr.es`. mikr.us gives each of your ports an
+   HTTPS address `<server>-<port>.wykr.es`, and issues and renews its
+   certificate. Your app keeps serving plain HTTP, mikr.us adds HTTPS in front
+   of it. This works for HTTP and WebSockets, not for SSH or other protocols.
+
+5. Save the connection with that address, so tunnelr prints it when the tunnel
+   opens. `{port}` is replaced with the public port:
+
+   ```bash
+   tunnelr add mikrus srv41.mikr.us:20185 -p 30185:3000 --url 'https://srv41-{port}.wykr.es'
+   tunnelr
+   ```
+
+   ```
+   Tunnel is open (tunnel port 20185 on srv41.mikr.us):
+     srv41.mikr.us:30185 -> 127.0.0.1:3000   (public port 30185 -> app port 3000)
+       open https://srv41-30185.wykr.es
+   ```
+
+HTTPS covers the way from the visitor to mikr.us. Between mikr.us and your
+machine the traffic is not encrypted by tunnelr.
+
 ## Good to know
 
 - `-a` takes the key itself or a path to a file with it. Without `-a` tunnelr
@@ -128,6 +181,9 @@ running, `Ctrl+C` closes the tunnel.
 
   Connections are kept in `~/.tunnelr/connections.json` with the path to
   the key file, not the key.
+- `--url` sets the address visitors open, for example when a proxy with HTTPS
+  is in front of the VPS. tunnelr prints it when the tunnel opens, `{port}` is
+  replaced with the public port: `--url 'https://srv41-{port}.wykr.es'`.
 - tunnelr does not encrypt the traffic. Use HTTPS or SSH inside the tunnel when
   the data is sensitive.
 

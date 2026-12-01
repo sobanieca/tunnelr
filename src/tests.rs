@@ -150,6 +150,7 @@ fn client_with(
             .map(|&(remote, local)| Mapping { remote, local })
             .collect(),
         to: None,
+        url: None,
         on_ready: Some(Box::new(move |ports| {
             let _ = sender.lock().unwrap().send(ports);
         })),

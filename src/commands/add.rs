@@ -1,5 +1,5 @@
 //! `tunnelr add <name> <host[:tunnel port]> -p <public port>[:<app port>]
-//! [-a <key|file>] [--to <host>]`
+//! [-a <key|file>] [--to <host>] [--url <address>]`
 
 use crate::args::Args;
 use crate::connections::{self, Connection};
@@ -24,6 +24,7 @@ pub fn execute(args: &Args) -> Result<(), String> {
             ports: args.port.clone(),
             auth: args.auth.clone(),
             to: args.to.clone(),
+            url: args.url.clone(),
         },
         &path,
     )?;

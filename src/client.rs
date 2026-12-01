@@ -81,11 +81,20 @@ pub fn parse_target(target: &str) -> Result<Target, String> {
     })
 }
 
+/// The address visitors open for a public port: `{port}` in the `--url`
+/// template is replaced with the port, as in `https://srv41-{port}.wykr.es`.
+pub fn public_url(template: &str, port: u16) -> String {
+    template.replace("{port}", &port.to_string())
+}
+
 pub struct ClientOptions {
     pub target: String,
     pub key: String,
     pub ports: Vec<Mapping>,
     pub to: Option<String>,
+    /// Address visitors open, printed when the tunnel opens. `{port}` is
+    /// replaced with the public port.
+    pub url: Option<String>,
     pub on_ready: Option<Box<dyn Fn(Vec<u16>) + Send + Sync>>,
 }
 
@@ -249,8 +258,13 @@ fn session(
             let describe: Vec<String> = mappings
                 .iter()
                 .map(|(remote, local)| {
+                    let url = options
+                        .url
+                        .as_deref()
+                        .map(|url| format!("\n    open {}", public_url(url, *remote)))
+                        .unwrap_or_default();
                     format!(
-                        "\n  {}:{remote} -> {to}:{local}   (public port {remote} -> app port {local})",
+                        "\n  {}:{remote} -> {to}:{local}   (public port {remote} -> app port {local}){url}",
                         target.host
                     )
                 })
@@ -375,5 +389,17 @@ mod tests {
         assert!(parse_target("").is_err());
         assert!(parse_target("host:99999").is_err());
         assert!(parse_target("::1").is_err());
+    }
+
+    #[test]
+    fn fills_the_public_port_into_the_url() {
+        assert_eq!(
+            public_url("https://srv41-{port}.wykr.es", 30185),
+            "https://srv41-30185.wykr.es"
+        );
+        assert_eq!(
+            public_url("https://app.example.com", 30185),
+            "https://app.example.com"
+        );
     }
 }

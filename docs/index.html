@@ -447,6 +447,15 @@
     .col .p-app {
       color: var(--app);
     }
+    .setup > p {
+      grid-column: 1 / -1;
+      color: var(--muted);
+      font-size: 15.5px;
+      max-width: 70ch;
+    }
+    .setup > p code {
+      font-size: 0.9em;
+    }
 
     .install {
       padding-block: 52px 20px;
@@ -707,6 +716,27 @@
 <span class="dim">$</span> tunnelr 203.0.113.10:<span class="p-tunnel">20185</span> -p <span class="p-public">30185</span>:<span class="p-app">3000</span>
 <span class="dim">  203.0.113.10:</span><span class="p-public">30185</span><span class="dim"> → 127.0.0.1:</span><span class="p-app">3000</span><span class="dim">   Ctrl+C closes it</span></pre>
         </div>
+      </section>
+
+      <section class="setup" id="mikrus">
+        <h2>mikr.us, with free HTTPS</h2>
+        <p><a href="https://mikr.us" target="_blank" rel="noopener">mikr.us</a> is a cheap VPS that works well with tunnelr. The panel shows the server name, like <code>srv41</code>, and its ports: for ID 185, <code>10185</code> is SSH, <code>20185</code> becomes the tunnel port and <code>30185</code> the public port.</p>
+        <div class="col">
+          <h3>VPS <span>once, as root</span></h3>
+          <pre><span class="dim">$</span> ssh root@srv41.mikr.us -p 10185
+<span class="dim">$</span> curl -fsSL adam.sobaniec.com/tunnelr/install.sh | bash
+<span class="dim">$</span> tunnelr server -p <span class="p-tunnel">20185</span>
+<span class="dim">  Key:           </span><span class="hl">kD3xW9q1mZ8pR4tY7uH2cV6bN0aS5fGj</span></pre>
+        </div>
+        <div class="col">
+          <h3>Your machine <span>whenever</span></h3>
+          <pre><span class="dim">$</span> echo kD3x… &gt; ~/.tunnelr/key
+<span class="dim">$</span> tunnelr add mikrus srv41.mikr.us:<span class="p-tunnel">20185</span> -p <span class="p-public">30185</span>:<span class="p-app">3000</span> \
+    --url 'https://srv41-{port}.wykr.es'
+<span class="dim">$</span> tunnelr
+<span class="dim">  open </span><span class="hl">https://srv41-<span class="p-public">30185</span>.wykr.es</span></pre>
+        </div>
+        <p>mikr.us gives each of your ports an HTTPS address <code>&lt;server&gt;-&lt;port&gt;.wykr.es</code> and issues and renews its certificate. Your app keeps serving plain HTTP, mikr.us adds HTTPS in front of it. It works for HTTP and WebSockets, not for SSH or other protocols. With <code>--url</code> tunnelr prints that address when the tunnel opens, <code>{port}</code> becomes the public port. Between mikr.us and your machine the traffic is not encrypted by tunnelr.</p>
       </section>
 
       <section class="install">

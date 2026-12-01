@@ -99,6 +99,9 @@ Client (on your machine):
   --to <host>            Host to forward to (default: 127.0.0.1). Use it when
                          the service runs elsewhere in your LAN or in a
                          container without a published port.
+  --url <address>        Address visitors open, printed when the tunnel opens.
+                         {port} is replaced with the public port, example for
+                         mikr.us: --url https://srv41-{port}.wykr.es
 
   The client reconnects by itself when the connection drops.
 
@@ -111,7 +114,7 @@ Saved connections (on your machine):
   tunnelr ls               list saved connections, "*" marks the last used one
   tunnelr rm vps           remove one
 
-  "add" takes the same flags as the client (-p, -a, --to) and replaces
+  "add" takes the same flags as the client (-p, -a, --to, --url) and replaces
   a connection with the same name. Flags given when opening a connection win
   over the saved ones. A bare port in -p keeps the saved public port at the
   same position and changes only the app port, "public:app" is taken as is.

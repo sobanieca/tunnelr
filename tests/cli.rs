@@ -122,6 +122,8 @@ fn saved_connections() {
             "192.168.1.20",
             "-p",
             "80,443",
+            "--url",
+            "https://lab-{port}.example.com",
         ],
     );
 
@@ -131,7 +133,7 @@ fn saved_connections() {
         out,
         format!(
             "  vps       203.0.113.10:20185 -p 30185:3000  -a ~/.secret/k\n\
-             * home-lab  10.0.0.5 -p 80,443  --to 192.168.1.20\n\n\
+             * home-lab  10.0.0.5 -p 80,443  --to 192.168.1.20 --url https://lab-{{port}}.example.com\n\n\
              * last used, \"tunnelr\" opens it. Ports: <vps host>:<tunnel port> -p <public port>:<app port>\n\
              Saved in {}\n",
             path.display()

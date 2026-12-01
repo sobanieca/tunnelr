@@ -24,6 +24,8 @@ pub struct Connection {
     /// -a value: key file path or the key itself
     pub auth: Option<String>,
     pub to: Option<String>,
+    /// --url value: address visitors open, `{port}` is the public port
+    pub url: Option<String>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -51,6 +53,7 @@ fn connection_from_json(value: &Value) -> Option<Connection> {
             .unwrap_or_default(),
         auth: string_field(value, "auth"),
         to: string_field(value, "to"),
+        url: string_field(value, "url"),
     })
 }
 
@@ -68,6 +71,9 @@ fn connection_to_json(connection: &Connection) -> Value {
     }
     if let Some(to) = &connection.to {
         entries.push(("to", to.as_str().into()));
+    }
+    if let Some(url) = &connection.url {
+        entries.push(("url", url.as_str().into()));
     }
     Value::object(entries)
 }
@@ -137,6 +143,7 @@ pub fn add(connection: Connection, path: &Path) -> Result<Connection, String> {
         ports: format_ports(&parse_port_mappings(&connection.ports)?),
         auth: connection.auth.filter(|auth| !auth.is_empty()),
         to: connection.to.filter(|to| !to.is_empty()),
+        url: connection.url.filter(|url| !url.is_empty()),
     };
     let mut store = load(path);
     store.connections.retain(|c| c.name != name);
@@ -239,6 +246,7 @@ mod tests {
         assert_eq!(vps, conn("vps", "1.2.3.4:20185", &["30185:3000", "4000"]));
         let home = Connection {
             auth: Some("~/k".into()),
+            url: Some("https://home-{port}.example.com".into()),
             ..conn("home", "home.example.com", &[])
         };
         add(home, &path).unwrap();
@@ -250,6 +258,10 @@ mod tests {
         assert_eq!(names, vec!["vps", "home"]);
         assert_eq!(find_last(&path).unwrap().name, "home");
         assert_eq!(find("home", &path).unwrap().auth.as_deref(), Some("~/k"));
+        assert_eq!(
+            find("home", &path).unwrap().url.as_deref(),
+            Some("https://home-{port}.example.com")
+        );
         assert_eq!(find("nope", &path), None);
 
         mark_last("vps", &path).unwrap();

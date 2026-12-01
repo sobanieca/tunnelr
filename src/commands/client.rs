@@ -50,6 +50,7 @@ pub fn execute(args: &Args) -> Result<(), String> {
 
     let mut auth = args.auth.clone();
     let mut to = args.to.clone();
+    let mut url = args.url.clone();
     let (target, ports) = match &saved {
         Some(saved) => {
             logger::info(format!(
@@ -58,6 +59,7 @@ pub fn execute(args: &Args) -> Result<(), String> {
             ));
             auth = auth.or_else(|| saved.auth.clone());
             to = to.or_else(|| saved.to.clone());
+            url = url.or_else(|| saved.url.clone());
             connections::mark_last(&saved.name, &path)?;
             (
                 saved.target.clone(),
@@ -81,6 +83,7 @@ pub fn execute(args: &Args) -> Result<(), String> {
         key,
         ports,
         to,
+        url,
         on_ready: None,
     })?;
     let stopper = client.stopper();
