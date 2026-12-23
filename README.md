@@ -189,7 +189,7 @@ machine the traffic is not encrypted by tunnelr.
 
 ## Installation
 
-`tunnelr` is a single binary for Linux and macOS (x64 and arm64). No runtime is
+`tunnelr` is a single binary for Linux and macOS (x64 and arm64) and Android (arm64, in Termux). No runtime is
 needed.
 
 ```bash
@@ -216,7 +216,7 @@ curl -fsSL adam.sobaniec.com/tunnelr/install.sh | INSTALL_DIR=~/.local/bin bash
 ```
 
 Or download a binary (`tunnelr-linux-x64`, `tunnelr-linux-arm64`,
-`tunnelr-macos-x64`, `tunnelr-macos-arm64`) from the
+`tunnelr-macos-x64`, `tunnelr-macos-arm64`, `tunnelr-android-arm64`) from the
 [releases page](https://github.com/sobanieca/tunnelr/releases/latest).
 
 ## Updating

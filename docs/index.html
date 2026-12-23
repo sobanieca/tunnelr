@@ -746,7 +746,7 @@
             id="install-cmd">curl -fsSL adam.sobaniec.com/tunnelr/install.sh | bash</code>
           <button type="button" id="copy-btn">Copy</button>
         </div>
-        <p>Same command on the VPS and on your machine: a single binary for Linux and macOS (x64 and arm64), no runtime needed. Debian is the tested server OS. Update it any time with <code>tunnelr update</code>. <code>tunnelr --help</code> lists every option and the small HTTP API (on the tunnel port) for listing and closing public ports.</p>
+        <p>Same command on the VPS and on your machine: a single binary for Linux and macOS (x64 and arm64) and Android (arm64, in Termux), no runtime needed. Debian is the tested server OS. Update it any time with <code>tunnelr update</code>. <code>tunnelr --help</code> lists every option and the small HTTP API (on the tunnel port) for listing and closing public ports.</p>
         <p>It installs to <code>~/.tunnelr/bin</code>, with no <code>sudo</code> needed, and asks to add that folder to your <code>PATH</code> in your shell's startup file. Set <code>TUNNELR_NO_MODIFY_PATH=1</code> to leave the file unchanged, or install to another folder with <code>INSTALL_DIR</code>, as in <code>curl -fsSL adam.sobaniec.com/tunnelr/install.sh | INSTALL_DIR=~/.local/bin bash</code>. On the VPS, pipe it to <code>sudo bash</code>: run as root, it installs to <code>/usr/local/bin</code>, where <code>sudo tunnelr server</code> finds it.</p>
       </section>
 
@@ -755,7 +755,7 @@
         <a href="https://github.com/sobanieca/tunnelr" target="_blank"
           rel="noopener">GitHub</a>
         <a href="https://github.com/sobanieca/tunnelr/releases/latest"
-          target="_blank" rel="noopener">Binaries for Linux and macOS</a>
+          target="_blank" rel="noopener">Binaries for Linux, macOS and Android</a>
       </footer>
     </div>
 

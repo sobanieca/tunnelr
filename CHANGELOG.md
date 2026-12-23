@@ -1,3 +1,8 @@
+# 0.6.1
+
+- A binary for Android on arm64, so tunnelr runs in Termux. The install script and `tunnelr update` pick
+  it. The arm64 Linux binary did not start there (`Could not find a PHDR: broken executable?`)
+
 # 0.6.0
 
 - `--url <address>` for the client and `tunnelr add`: the address visitors
