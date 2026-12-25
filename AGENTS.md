@@ -100,9 +100,6 @@ Everything uses blocking sockets and threads, there is no async runtime.
   `create_token(key)` makes `"<ts>.<nonce>.<hmac-sha256>"`, `TokenVerifier`
   checks the signature, a 60 s TTL and rejects reused nonces. Used by the
   WebSocket `hello` and the HTTP API.
-- `src/secret_path.rs` - `--secret-path`, on the client only: reads the request
-  head of a visitor before the app is connected, lets it in with the secret in
-  the path or the cookie, rewrites the head. One request per connection.
 - `src/service.rs` - systemd unit file content (runs `tunnelr server` with the
   key file `-a <path>`, the key itself is not in the unit), `ensure_service`
   (compares the wanted unit with the installed one, writes and restarts only on
@@ -135,11 +132,6 @@ so old and new clients and servers work together.
 - `tests/cli.rs` runs the binary in an isolated home directory: help, argument
   errors, saved connections, tokens and a server + client end-to-end run. No
   snapshots.
-
-## Decisions
-
-`adr/` has one file per decision (Context, Decision, Consequences). When a
-decision changes, rewrite its file.
 
 ## Landing page
 

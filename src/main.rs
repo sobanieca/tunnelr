@@ -10,7 +10,6 @@ mod logger;
 mod mux;
 mod net;
 mod protocol;
-mod secret_path;
 mod server;
 mod service;
 mod signals;

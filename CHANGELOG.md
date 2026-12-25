@@ -1,3 +1,9 @@
+# 0.8.0
+
+- Breaking change: `--secret-path` is removed, it made tunnelr too complex. A
+  saved connection that used it opens without the secret, so everyone who finds
+  the public port reaches the app. `~/.tunnelr/secret-path` can be deleted
+
 # 0.7.0
 
 - `--secret-path` for the client and `tunnelr add`: only HTTP requests whose

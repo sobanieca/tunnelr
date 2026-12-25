@@ -124,11 +124,6 @@ pub fn execute(args: &Args) -> Result<(), String> {
     if args.uninstall {
         return service::uninstall_service();
     }
-    if args.secret_path {
-        return Err(
-            "--secret-path is a client option, give it when opening the tunnel".to_string(),
-        );
-    }
     let given: Vec<&String> = args.port.iter().chain(&args.tunnel_port).collect();
     if given.len() > 1 {
         return Err(

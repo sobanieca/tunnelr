@@ -86,10 +86,6 @@ fn invalid_arguments() {
     assert_eq!(code, 1);
     assert!(out.contains("Server needs one tunnel port"), "{out}");
 
-    let (code, out) = run(&home, &["server", "--secret-path"]);
-    assert_eq!(code, 1);
-    assert!(out.contains("--secret-path is a client option"), "{out}");
-
     let (code, out) = run(&home, &["1.2.3.4", "--tunnel-port", "20185", "-p", "3000"]);
     assert_eq!(code, 1);
     assert!(out.contains("--tunnel-port is a server option"), "{out}");
@@ -128,7 +124,6 @@ fn saved_connections() {
             "80,443",
             "--url",
             "https://lab-{port}.example.com",
-            "--secret-path",
         ],
     );
 
@@ -138,7 +133,7 @@ fn saved_connections() {
         out,
         format!(
             "  vps       203.0.113.10:20185 -p 30185:3000  -a ~/.secret/k\n\
-             * home-lab  10.0.0.5 -p 80,443  --to 192.168.1.20 --url https://lab-{{port}}.example.com --secret-path\n\n\
+             * home-lab  10.0.0.5 -p 80,443  --to 192.168.1.20 --url https://lab-{{port}}.example.com\n\n\
              * last used, \"tunnelr\" opens it. Ports: <vps host>:<tunnel port> -p <public port>:<app port>\n\
              Saved in {}\n",
             path.display()

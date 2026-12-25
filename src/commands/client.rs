@@ -8,7 +8,6 @@ use crate::client::{ClientOptions, start_client};
 use crate::connections;
 use crate::logger;
 use crate::protocol::parse_port_mappings;
-use crate::secret_path;
 use crate::signals;
 
 /// No arguments: open the last saved connection. "tunnelr" without any flags
@@ -52,7 +51,6 @@ pub fn execute(args: &Args) -> Result<(), String> {
     let mut auth = args.auth.clone();
     let mut to = args.to.clone();
     let mut url = args.url.clone();
-    let mut with_secret = args.secret_path;
     let (target, ports) = match &saved {
         Some(saved) => {
             logger::info(format!(
@@ -62,7 +60,6 @@ pub fn execute(args: &Args) -> Result<(), String> {
             auth = auth.or_else(|| saved.auth.clone());
             to = to.or_else(|| saved.to.clone());
             url = url.or_else(|| saved.url.clone());
-            with_secret |= saved.secret_path;
             connections::mark_last(&saved.name, &path)?;
             (
                 saved.target.clone(),
@@ -81,17 +78,12 @@ pub fn execute(args: &Args) -> Result<(), String> {
         );
     }
     let key = find_key(auth.as_deref())?;
-    let secret_path = match with_secret {
-        true => Some(secret_path::load_or_create()?),
-        false => None,
-    };
     let client = start_client(ClientOptions {
         target,
         key,
         ports,
         to,
         url,
-        secret_path,
         on_ready: None,
     })?;
     let stopper = client.stopper();

@@ -385,11 +385,9 @@ impl State {
                             "connect",
                             vec![("id", id.into()), ("port", port.into())],
                         ));
-                        client.mux.attach(
-                            id,
-                            Box::new(move |_| Ok(conn.into())),
-                            Some(stats.clone()),
-                        );
+                        client
+                            .mux
+                            .attach(id, Box::new(move || Ok(conn)), Some(stats.clone()));
                     });
                 })
             };

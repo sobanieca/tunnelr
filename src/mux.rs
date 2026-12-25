@@ -69,35 +69,9 @@ pub struct Mux {
     mask: bool,
 }
 
-/// What a new stream is bound to.
-pub enum Opened {
-    Connection {
-        conn: TcpStream,
-        /// Written to the connection before the data of the stream.
-        first: Vec<u8>,
-        /// How much more of the stream may follow, the rest is dropped.
-        allowed: u64,
-        /// Put after the first line that the connection sends.
-        insert: Vec<u8>,
-    },
-    /// No connection: the stream gets these bytes and is closed.
-    Answer(Vec<u8>),
-}
-
-impl From<TcpStream> for Opened {
-    fn from(conn: TcpStream) -> Self {
-        Opened::Connection {
-            conn,
-            first: Vec::new(),
-            allowed: u64::MAX,
-            insert: Vec::new(),
-        }
-    }
-}
-
 /// Opens a TCP connection for a stream (client side) or hands over an
-/// accepted one (server side). It may read the first data of the stream.
-pub type Connector = Box<dyn FnOnce(&mpsc::Receiver<Vec<u8>>) -> io::Result<Opened> + Send>;
+/// accepted one (server side).
+pub type Connector = Box<dyn FnOnce() -> io::Result<TcpStream> + Send>;
 
 impl Mux {
     pub fn new(socket: Socket) -> Arc<Mux> {
@@ -327,18 +301,8 @@ impl Mux {
         receiver: mpsc::Receiver<Vec<u8>>,
         stats: Option<Arc<Stats>>,
     ) {
-        let (conn, first, mut allowed, mut insert) = match connector(&receiver) {
-            Ok(Opened::Connection {
-                conn,
-                first,
-                allowed,
-                insert,
-            }) => (conn, first, allowed, insert),
-            Ok(Opened::Answer(answer)) => {
-                let _ = self.send_data(id, &answer);
-                self.close_stream(id, true);
-                return;
-            }
+        let conn = match connector() {
+            Ok(conn) => conn,
             Err(err) => {
                 logger::debug(format!("Stream {id} could not connect: {err}"));
                 self.close_stream(id, true);
@@ -349,12 +313,7 @@ impl Mux {
             let mux = self.clone();
             let stats = stats.clone();
             std::thread::spawn(move || {
-                let rest = receiver.into_iter().map(|mut data| {
-                    data.truncate(usize::try_from(allowed).unwrap_or(usize::MAX));
-                    allowed -= data.len() as u64;
-                    data
-                });
-                for data in std::iter::once(first).chain(rest) {
+                for data in receiver {
                     if let Err(err) = writer.write_all(&data) {
                         logger::debug(format!("Stream {id} write failed: {err}"));
                         mux.close_stream(id, true);
@@ -381,19 +340,7 @@ impl Mux {
                     if let Some(stats) = &stats {
                         stats.bytes_read.fetch_add(n as u64, Ordering::SeqCst);
                     }
-                    let data = &buffer[..n];
-                    let line_end = match insert.is_empty() {
-                        true => None,
-                        false => data.iter().position(|b| *b == b'\n'),
-                    };
-                    let sent = match line_end {
-                        Some(end) => {
-                            let (line, rest) = data.split_at(end + 1);
-                            self.send_data(id, &[line, &std::mem::take(&mut insert), rest].concat())
-                        }
-                        None => self.send_data(id, data),
-                    };
-                    if sent.is_err() {
+                    if self.send_data(id, &buffer[..n]).is_err() {
                         break;
                     }
                 }
