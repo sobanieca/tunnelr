@@ -739,6 +739,24 @@
         <p>mikr.us gives each of your ports an HTTPS address <code>&lt;server&gt;-&lt;port&gt;.wykr.es</code> and issues and renews its certificate. Your app keeps serving plain HTTP, mikr.us adds HTTPS in front of it. It works for HTTP and WebSockets, not for SSH or other protocols. With <code>--url</code> tunnelr prints that address when the tunnel opens, <code>{port}</code> becomes the public port. Between mikr.us and your machine the traffic is not encrypted by tunnelr.</p>
       </section>
 
+      <section class="setup" id="secret-path">
+        <h2>Hidden from strangers</h2>
+        <p>A public port is easy to find. With <code>--secret-path</code> only HTTP requests whose path starts with a secret reach your app, every other connection is closed without an answer.</p>
+        <div class="col">
+          <h3>Your machine <span>add one flag</span></h3>
+          <pre><span class="dim">$</span> tunnelr -p <span class="p-public">30185</span>:<span class="p-app">3000</span> --secret-path
+<span class="dim">  open </span><span class="hl">http://203.0.113.10:<span class="p-public">30185</span>/3f9c0e…</span></pre>
+        </div>
+        <div class="col">
+          <h3>Anyone else <span>from the internet</span></h3>
+          <pre><span class="dim">$</span> curl 203.0.113.10:<span class="p-public">30185</span>/3f9c0e…/api/orders
+<span class="dim">  the app gets /api/orders</span>
+<span class="dim">$</span> curl 203.0.113.10:<span class="p-public">30185</span>/api/orders
+<span class="dim">  closed, no answer</span></pre>
+        </div>
+        <p>It works for browsers, curl, webhooks and WebSockets, with no change in the app. A browser gets a cookie, so the links and scripts of a page work without the secret. The secret is kept in <code>~/.tunnelr/secret-path</code>, so your addresses stay the same. Whoever has the address gets in, so prefer an HTTPS one.</p>
+      </section>
+
       <section class="install">
         <h2>Install</h2>
         <div class="cmd-box">

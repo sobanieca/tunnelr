@@ -102,6 +102,9 @@ Client (on your machine):
   --url <address>        Address visitors open, printed when the tunnel opens.
                          {port} is replaced with the public port, example for
                          mikr.us: --url https://srv41-{port}.wykr.es
+  --secret-path          For HTTP apps: only requests under /<secret>/ reach
+                         the app, every other connection is closed without an
+                         answer. See "Secret path".
 
   The client reconnects by itself when the connection drops.
 
@@ -114,12 +117,31 @@ Saved connections (on your machine):
   tunnelr ls               list saved connections, "*" marks the last used one
   tunnelr rm vps           remove one
 
-  "add" takes the same flags as the client (-p, -a, --to, --url) and replaces
-  a connection with the same name. Flags given when opening a connection win
+  "add" takes the same flags as the client (-p, -a, --to, --url,
+  --secret-path) and replaces a connection with the same name. Flags given when opening a connection win
   over the saved ones. A bare port in -p keeps the saved public port at the
   same position and changes only the app port, "public:app" is taken as is.
   Connections are kept in ~/.tunnelr/connections.json (the key file
   path is saved there, not the key).
+
+Secret path (for HTTP apps):
+
+  tunnelr vps -p 30185:3000 --secret-path
+    open http://203.0.113.10:30185/3f9c0e...
+
+  curl http://203.0.113.10:30185/3f9c0e.../api/orders    app gets /api/orders
+  curl http://203.0.113.10:30185/api/orders              closed, no answer
+
+  Put the secret at the start of the path in any client: curl, a webhook, an
+  API client. The app gets the path without it. A page opened in a browser is
+  redirected to its path without the secret and gets a cookie, so the links,
+  scripts and API calls of the page work with no change in the app. WebSockets
+  work too, SSH and other protocols do not, forward them without this option.
+
+  The secret is made once and kept in ~/.tunnelr/secret-path, the
+  same for all your tunnels. Delete the file for a new one. Whoever has the
+  address gets in, and over http:// it can be read on the way: use an https
+  address (--url) when you can.
 
 Auth:
 

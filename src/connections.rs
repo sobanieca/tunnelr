@@ -26,6 +26,8 @@ pub struct Connection {
     pub to: Option<String>,
     /// --url value: address visitors open, `{port}` is the public port
     pub url: Option<String>,
+    /// --secret-path was given
+    pub secret_path: bool,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -54,6 +56,7 @@ fn connection_from_json(value: &Value) -> Option<Connection> {
         auth: string_field(value, "auth"),
         to: string_field(value, "to"),
         url: string_field(value, "url"),
+        secret_path: value.get("secretPath") == Some(&Value::Bool(true)),
     })
 }
 
@@ -74,6 +77,9 @@ fn connection_to_json(connection: &Connection) -> Value {
     }
     if let Some(url) = &connection.url {
         entries.push(("url", url.as_str().into()));
+    }
+    if connection.secret_path {
+        entries.push(("secretPath", Value::Bool(true)));
     }
     Value::object(entries)
 }
@@ -144,6 +150,7 @@ pub fn add(connection: Connection, path: &Path) -> Result<Connection, String> {
         auth: connection.auth.filter(|auth| !auth.is_empty()),
         to: connection.to.filter(|to| !to.is_empty()),
         url: connection.url.filter(|url| !url.is_empty()),
+        secret_path: connection.secret_path,
     };
     let mut store = load(path);
     store.connections.retain(|c| c.name != name);
@@ -247,6 +254,7 @@ mod tests {
         let home = Connection {
             auth: Some("~/k".into()),
             url: Some("https://home-{port}.example.com".into()),
+            secret_path: true,
             ..conn("home", "home.example.com", &[])
         };
         add(home, &path).unwrap();
@@ -262,6 +270,8 @@ mod tests {
             find("home", &path).unwrap().url.as_deref(),
             Some("https://home-{port}.example.com")
         );
+        assert!(find("home", &path).unwrap().secret_path);
+        assert!(!find("vps", &path).unwrap().secret_path);
         assert_eq!(find("nope", &path), None);
 
         mark_last("vps", &path).unwrap();

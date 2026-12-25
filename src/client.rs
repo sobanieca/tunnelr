@@ -7,11 +7,13 @@ use crate::VERSION;
 use crate::auth::create_token;
 use crate::json::Value;
 use crate::logger;
-use crate::mux::Mux;
+use crate::mux::{Mux, Opened};
 use crate::net;
 use crate::protocol::{Mapping, message, message_type, number_field};
+use crate::secret_path::{self, Admission};
 use crate::websocket;
 use std::collections::BTreeMap;
+use std::io;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -87,6 +89,19 @@ pub fn public_url(template: &str, port: u16) -> String {
     template.replace("{port}", &port.to_string())
 }
 
+/// The address to print when the tunnel opens: `--url` when given, with the
+/// secret path when there is one.
+fn printed_url(options: &ClientOptions, host: &str, port: u16) -> Option<String> {
+    let url = options.url.as_deref().map(|url| public_url(url, port));
+    match &options.secret_path {
+        Some(secret) => {
+            let url = url.unwrap_or_else(|| format!("http://{host}:{port}"));
+            Some(format!("{}/{secret}", url.trim_end_matches('/')))
+        }
+        None => url,
+    }
+}
+
 pub struct ClientOptions {
     pub target: String,
     pub key: String,
@@ -95,6 +110,8 @@ pub struct ClientOptions {
     /// Address visitors open, printed when the tunnel opens. `{port}` is
     /// replaced with the public port.
     pub url: Option<String>,
+    /// Only HTTP requests with this secret reach the app (`--secret-path`).
+    pub secret_path: Option<String>,
     pub on_ready: Option<Box<dyn Fn(Vec<u16>) + Send + Sync>>,
 }
 
@@ -258,10 +275,8 @@ fn session(
             let describe: Vec<String> = mappings
                 .iter()
                 .map(|(remote, local)| {
-                    let url = options
-                        .url
-                        .as_deref()
-                        .map(|url| format!("\n    open {}", public_url(url, *remote)))
+                    let url = printed_url(options, &target.host, *remote)
+                        .map(|url| format!("\n    open {url}"))
                         .unwrap_or_default();
                     format!(
                         "\n  {}:{remote} -> {to}:{local}   (public port {remote} -> app port {local}){url}",
@@ -310,13 +325,34 @@ fn session(
             };
             logger::debug(format!("Visitor {id} on port {port}"));
             let to = to.clone();
+            let secret = options.secret_path.clone();
+            let https = options
+                .url
+                .as_deref()
+                .is_some_and(|url| url.starts_with("https://"));
             handler_mux.attach(
                 id,
-                Box::new(move || {
-                    net::connect(&to, local).inspect_err(|err| {
+                Box::new(move |receiver| {
+                    let admission = match secret {
+                        Some(secret) => Some(
+                            secret_path::admit(receiver, &secret, https)
+                                .ok_or_else(|| io::Error::other("no secret path"))?,
+                        ),
+                        None => None,
+                    };
+                    if let Some(Admission::Answer(answer)) = admission {
+                        return Ok(Opened::Answer(answer));
+                    }
+                    let conn = net::connect(&to, local).inspect_err(|err| {
                         logger::warn(format!(
                             "Cannot connect to app port {local} on {to}, is your app running? {err}"
                         ));
+                    })?;
+                    Ok(match admission {
+                        Some(Admission::Forward(first, more)) => {
+                            Opened::Connection(conn, first, more)
+                        }
+                        _ => conn.into(),
                     })
                 }),
                 None,

@@ -139,6 +139,7 @@ fn client_with(
     control_port: u16,
     key: &str,
     ports: &[(u16, u16)],
+    secret: Option<&str>,
 ) -> (ClientHandle, mpsc::Receiver<Vec<u16>>) {
     let (sender, receiver) = mpsc::channel();
     let sender = std::sync::Mutex::new(sender);
@@ -151,6 +152,7 @@ fn client_with(
             .collect(),
         to: None,
         url: None,
+        secret_path: secret.map(str::to_string),
         on_ready: Some(Box::new(move |ports| {
             let _ = sender.lock().unwrap().send(ports);
         })),
@@ -163,7 +165,7 @@ fn connect_client(
     control_port: u16,
     ports: &[(u16, u16)],
 ) -> (ClientHandle, mpsc::Receiver<Vec<u16>>) {
-    let (client, ready) = client_with(control_port, KEY, ports);
+    let (client, ready) = client_with(control_port, KEY, ports, None);
     ready
         .recv_timeout(Duration::from_secs(10))
         .expect("client ready");
@@ -233,6 +235,55 @@ fn http_server_works_through_the_tunnel() {
         http(remote, "GET", "/some/path", None),
         (200, "you asked for /some/path".to_string())
     );
+
+    client.stop();
+    client.wait();
+    server.shutdown();
+}
+
+#[test]
+fn secret_path_hides_the_app() {
+    let (control, local, remote) = (free_port(), free_port(), free_port());
+    let server = server(control);
+    // answers every request it gets on a connection, closes it when no more come
+    let _app = start_local(local, |mut conn| {
+        let mut buffer = [0u8; 4096];
+        while let Ok(n) = conn.read(&mut buffer) {
+            if n == 0 {
+                break;
+            }
+            for line in String::from_utf8_lossy(&buffer[..n]).lines() {
+                if let Some(path) = line.strip_suffix(" HTTP/1.1") {
+                    let _ = write!(conn, "[{path}]");
+                }
+            }
+            let _ = conn.set_read_timeout(Some(Duration::from_millis(200)));
+        }
+    });
+    let (client, ready) = client_with(control, KEY, &[(remote, local)], Some("s3cret"));
+    ready.recv_timeout(Duration::from_secs(10)).unwrap();
+    let ask = |request: &str| {
+        let mut conn = visit(remote);
+        conn.write_all(request.as_bytes()).unwrap();
+        let mut answer = String::new();
+        conn.read_to_string(&mut answer).unwrap();
+        answer
+    };
+
+    assert_eq!(ask("GET / HTTP/1.1\r\n\r\n"), "");
+    assert_eq!(ask("GET /wrong/a HTTP/1.1\r\n\r\n"), "");
+    assert_eq!(ask("GET /s3cret/a HTTP/1.1\r\n\r\n"), "[GET /a]");
+    assert_eq!(
+        ask("GET /b HTTP/1.1\r\nCookie: tunnelr-secret=s3cret\r\n\r\n"),
+        "[GET /b]"
+    );
+    assert_eq!(
+        ask("GET /s3cret/a HTTP/1.1\r\n\r\nGET /b HTTP/1.1\r\n\r\n"),
+        "[GET /a]",
+        "a second request does not come in on the first one"
+    );
+    let page = ask("GET /s3cret/a HTTP/1.1\r\nAccept: text/html\r\n\r\n");
+    assert!(page.starts_with("HTTP/1.1 302 "), "{page}");
 
     client.stop();
     client.wait();
@@ -311,7 +362,7 @@ fn multiple_ports_api_list_and_delete() {
 fn wrong_key_is_rejected() {
     let control = free_port();
     let server = server(control);
-    let (client, _) = client_with(control, "wrong", &[(free_port(), 1)]);
+    let (client, _) = client_with(control, "wrong", &[(free_port(), 1)], None);
     assert_eq!(client.wait(), "wrong key");
     server.shutdown();
 }
@@ -320,7 +371,7 @@ fn wrong_key_is_rejected() {
 fn tunnel_port_cannot_be_opened() {
     let control = free_port();
     let server = server(control);
-    let (client, _) = client_with(control, KEY, &[(control, 1)]);
+    let (client, _) = client_with(control, KEY, &[(control, 1)], None);
     assert_eq!(
         client.wait(),
         format!("port {control} is the tunnel port of this server, choose another public port")

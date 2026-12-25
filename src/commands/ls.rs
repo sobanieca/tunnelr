@@ -32,6 +32,7 @@ pub fn execute() {
                 c.auth.as_ref().map(|auth| format!("-a {auth}")),
                 c.to.as_ref().map(|to| format!("--to {to}")),
                 c.url.as_ref().map(|url| format!("--url {url}")),
+                c.secret_path.then(|| "--secret-path".to_string()),
             ]
             .into_iter()
             .flatten()

@@ -69,9 +69,24 @@ pub struct Mux {
     mask: bool,
 }
 
+/// What a new stream is bound to.
+pub enum Opened {
+    /// A TCP connection, the bytes to write to it first and how many more of
+    /// the stream may follow (the rest is dropped).
+    Connection(TcpStream, Vec<u8>, u64),
+    /// No connection: the stream gets these bytes and is closed.
+    Answer(Vec<u8>),
+}
+
+impl From<TcpStream> for Opened {
+    fn from(conn: TcpStream) -> Self {
+        Opened::Connection(conn, Vec::new(), u64::MAX)
+    }
+}
+
 /// Opens a TCP connection for a stream (client side) or hands over an
-/// accepted one (server side).
-pub type Connector = Box<dyn FnOnce() -> io::Result<TcpStream> + Send>;
+/// accepted one (server side). It may read the first data of the stream.
+pub type Connector = Box<dyn FnOnce(&mpsc::Receiver<Vec<u8>>) -> io::Result<Opened> + Send>;
 
 impl Mux {
     pub fn new(socket: Socket) -> Arc<Mux> {
@@ -301,8 +316,13 @@ impl Mux {
         receiver: mpsc::Receiver<Vec<u8>>,
         stats: Option<Arc<Stats>>,
     ) {
-        let conn = match connector() {
-            Ok(conn) => conn,
+        let (conn, first, mut allowed) = match connector(&receiver) {
+            Ok(Opened::Connection(conn, first, allowed)) => (conn, first, allowed),
+            Ok(Opened::Answer(answer)) => {
+                let _ = self.send_data(id, &answer);
+                self.close_stream(id, true);
+                return;
+            }
             Err(err) => {
                 logger::debug(format!("Stream {id} could not connect: {err}"));
                 self.close_stream(id, true);
@@ -313,7 +333,12 @@ impl Mux {
             let mux = self.clone();
             let stats = stats.clone();
             std::thread::spawn(move || {
-                for data in receiver {
+                let rest = receiver.into_iter().map(|mut data| {
+                    data.truncate(usize::try_from(allowed).unwrap_or(usize::MAX));
+                    allowed -= data.len() as u64;
+                    data
+                });
+                for data in std::iter::once(first).chain(rest) {
                     if let Err(err) = writer.write_all(&data) {
                         logger::debug(format!("Stream {id} write failed: {err}"));
                         mux.close_stream(id, true);

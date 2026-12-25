@@ -1,3 +1,11 @@
+# 0.7.0
+
+- `--secret-path` for the client and `tunnelr add`: only HTTP requests whose
+  path starts with a secret (`/<secret>/api/orders`) reach the app, every other
+  connection is closed without an answer. The app gets the path without the
+  secret. A browser gets a cookie, so the pages of the app work as they are. The
+  secret is kept in `~/.tunnelr/secret-path`. The server needs no update
+
 # 0.6.1
 
 - A binary for Android on arm64, so tunnelr runs in Termux. The install script and `tunnelr update` pick

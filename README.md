@@ -184,8 +184,43 @@ machine the traffic is not encrypted by tunnelr.
 - `--url` sets the address visitors open, for example when a proxy with HTTPS
   is in front of the VPS. tunnelr prints it when the tunnel opens, `{port}` is
   replaced with the public port: `--url 'https://srv41-{port}.wykr.es'`.
+- `--secret-path` hides an HTTP app from strangers, see
+  [Secret path](#secret-path).
 - tunnelr does not encrypt the traffic. Use HTTPS or SSH inside the tunnel when
   the data is sensitive.
+
+## Secret path
+
+A public port is easy to find, and whoever opens it reaches your app. With
+`--secret-path` only requests whose path starts with a secret get in, every
+other connection is closed without an answer:
+
+```bash
+tunnelr vps -p 30185:3000 --secret-path
+#   open http://203.0.113.10:30185/3f9c0e…
+
+curl http://203.0.113.10:30185/3f9c0e…/api/orders   # the app gets /api/orders
+curl http://203.0.113.10:30185/api/orders           # closed, no answer
+```
+
+- **Any client** (curl, a webhook, an API client) puts the secret at the start
+  of the path. The app gets the path without it and needs no change.
+- **A browser** that opens a page under the secret is redirected to the path
+  without it and gets an HttpOnly cookie, so the links, scripts and API calls of
+  the page work as they are.
+- The secret is 128 random bits, made on the first use and kept in
+  `~/.tunnelr/secret-path`, the same for all your tunnels, so the addresses stay
+  the same. Delete the file for a new one.
+- It works for HTTP and WebSockets. Forward SSH, HTTPS and other protocols
+  without it.
+- A redirect that the app sends to a client with no cookie (`Location: /login`)
+  has no secret in it, so add it when you follow one.
+- Whoever has the address gets in, and over plain `http://` it can be read on
+  the way. Use an HTTPS address when you can: with an `https://` address in
+  `--url` the cookie is sent over HTTPS only.
+
+`tunnelr add ... --secret-path` keeps it with a saved connection. The check runs
+in the client on your machine, the server on the VPS needs no update.
 
 ## Installation
 
