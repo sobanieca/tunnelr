@@ -207,7 +207,7 @@ curl http://203.0.113.10:30185/api/orders           # closed, no answer
   of the path. The app gets the path without it and needs no change.
 - **A browser** that opens a page under the secret is redirected to the path
   without it and gets an HttpOnly cookie, so the links, scripts and API calls of
-  the page work as they are.
+  the page work as they are. A form posted under the secret sets the cookie too.
 - The secret is 128 random bits, made on the first use and kept in
   `~/.tunnelr/secret-path`, the same for all your tunnels, so the addresses stay
   the same. Delete the file for a new one.

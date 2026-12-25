@@ -291,6 +291,31 @@ fn secret_path_hides_the_app() {
 }
 
 #[test]
+fn a_form_posted_under_the_secret_path_gets_the_cookie() {
+    let (control, local, remote) = (free_port(), free_port(), free_port());
+    let server = server(control);
+    let _http = start_http(local, |path| format!("a\nb {path}"));
+    let (client, ready) = client_with(control, KEY, &[(remote, local)], Some("s3cret"));
+    ready.recv_timeout(Duration::from_secs(10)).unwrap();
+
+    let mut conn = visit(remote);
+    conn.write_all(b"POST /s3cret/form HTTP/1.1\r\nAccept: text/html\r\n\r\n")
+        .unwrap();
+    let mut answer = String::new();
+    conn.read_to_string(&mut answer).unwrap();
+    assert!(
+        answer.starts_with("HTTP/1.1 200 OK\r\nSet-Cookie: tunnelr-secret=s3cret; "),
+        "{answer}"
+    );
+    assert_eq!(answer.matches("Set-Cookie").count(), 1, "{answer}");
+    assert!(answer.ends_with("\r\n\r\na\nb /form"), "{answer}");
+
+    client.stop();
+    client.wait();
+    server.shutdown();
+}
+
+#[test]
 fn multiple_ports_api_list_and_delete() {
     let control = free_port();
     let (local_a, local_b, remote_a, remote_b) =

@@ -349,9 +349,16 @@ fn session(
                         ));
                     })?;
                     Ok(match admission {
-                        Some(Admission::Forward(first, more)) => {
-                            Opened::Connection(conn, first, more)
-                        }
+                        Some(Admission::Forward {
+                            request,
+                            more,
+                            cookie,
+                        }) => Opened::Connection {
+                            conn,
+                            first: request,
+                            allowed: more,
+                            insert: cookie.into_bytes(),
+                        },
                         _ => conn.into(),
                     })
                 }),

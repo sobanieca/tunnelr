@@ -5,7 +5,8 @@
 //!
 //! The pages of an app link to `/main.js` or `/api`, without the secret. So a
 //! page opened in a browser is redirected to its path without the secret,
-//! with a cookie that lets the next requests of that browser in.
+//! with a cookie that lets the next requests of that browser in. A form posted
+//! under the secret is answered in place, and the answer sets the cookie.
 //!
 //! Every request is checked, not only the first one of a connection (a proxy
 //! may send requests of many visitors over one): the app is asked to close
@@ -43,8 +44,14 @@ pub fn load_or_create() -> Result<String, String> {
 
 #[derive(Debug, PartialEq)]
 pub enum Admission {
-    /// Bytes to send to the app, and how many more of the visitor may follow.
-    Forward(Vec<u8>, u64),
+    Forward {
+        /// Bytes to send to the app.
+        request: Vec<u8>,
+        /// How many more bytes of the visitor may follow.
+        more: u64,
+        /// Header line to add to the answer of the app, or nothing.
+        cookie: String,
+    },
     /// Answer for the visitor, the app is not asked.
     Answer(Vec<u8>),
 }
@@ -54,12 +61,18 @@ pub enum Admission {
 pub fn admit(receiver: &Receiver<Vec<u8>>, secret: &str, https: bool) -> Option<Admission> {
     let (head, body) = read_head(receiver)?;
     match check(&head, secret, https)? {
-        Admission::Forward(mut bytes, length) => {
-            let now = body
-                .len()
-                .min(usize::try_from(length).unwrap_or(usize::MAX));
-            bytes.extend_from_slice(&body[..now]);
-            Some(Admission::Forward(bytes, length - now as u64))
+        Admission::Forward {
+            mut request,
+            more,
+            cookie,
+        } => {
+            let now = body.len().min(usize::try_from(more).unwrap_or(usize::MAX));
+            request.extend_from_slice(&body[..now]);
+            Some(Admission::Forward {
+                request,
+                more: more - now as u64,
+                cookie,
+            })
         }
         answer => Some(answer),
     }
@@ -123,14 +136,21 @@ fn check(head: &str, secret: &str, https: bool) -> Option<Admission> {
     {
         return None;
     }
+    let browser = values("accept").any(|value| value.contains("text/html"));
+    let secure = if https { "; Secure" } else { "" };
+    let cookie = match inside.is_some() && browser {
+        true => {
+            format!("Set-Cookie: {COOKIE}={secret}; Path=/; HttpOnly; SameSite=Lax{secure}\r\n")
+        }
+        false => String::new(),
+    };
     if let Some(path) = &inside
+        && browser
         && method == "GET"
-        && values("accept").any(|value| value.contains("text/html"))
     {
-        let secure = if https { "; Secure" } else { "" };
         return Some(Admission::Answer(
             format!(
-                "HTTP/1.1 302 Found\r\nlocation: {path}\r\nset-cookie: {COOKIE}={secret}; Path=/; HttpOnly; SameSite=Lax{secure}\r\ncache-control: no-store\r\nreferrer-policy: no-referrer\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                "HTTP/1.1 302 Found\r\nlocation: {path}\r\n{cookie}cache-control: no-store\r\nreferrer-policy: no-referrer\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
             )
             .into_bytes(),
         ));
@@ -165,7 +185,11 @@ fn check(head: &str, secret: &str, https: bool) -> Option<Admission> {
         rewritten += "Connection: close\r\n";
     }
     rewritten += "\r\n";
-    Some(Admission::Forward(rewritten.into_bytes(), length))
+    Some(Admission::Forward {
+        request: rewritten.into_bytes(),
+        more: length,
+        cookie,
+    })
 }
 
 /// `/<secret>/a?b` -> `/a?b`. Always one slash at the start: `//host` in a
@@ -184,8 +208,8 @@ mod tests {
 
     fn forwarded(head: &str) -> Option<(String, u64)> {
         match check(head, "s3cret", false) {
-            Some(Admission::Forward(bytes, more)) => {
-                Some((String::from_utf8(bytes).unwrap(), more))
+            Some(Admission::Forward { request, more, .. }) => {
+                Some((String::from_utf8(request).unwrap(), more))
             }
             _ => None,
         }
@@ -267,7 +291,7 @@ mod tests {
         assert!(answer.contains("\r\nlocation: /cups/1?a=b\r\n"), "{answer}");
         assert!(
             answer.contains(
-                "\r\nset-cookie: tunnelr-secret=s3cret; Path=/; HttpOnly; SameSite=Lax\r\n"
+                "\r\nSet-Cookie: tunnelr-secret=s3cret; Path=/; HttpOnly; SameSite=Lax\r\n"
             ),
             "{answer}"
         );
@@ -275,6 +299,23 @@ mod tests {
         // curl and webhooks are answered in place
         assert!(forwarded("GET /s3cret/ HTTP/1.1\r\nAccept: */*").is_some());
         assert!(forwarded("POST /s3cret/ HTTP/1.1\r\nAccept: text/html").is_some());
+    }
+
+    #[test]
+    fn a_form_posted_by_a_browser_gets_the_cookie_with_the_answer() {
+        let cookie = |head: &str| match check(head, "s3cret", false) {
+            Some(Admission::Forward { cookie, .. }) => cookie,
+            other => panic!("not forwarded: {other:?}"),
+        };
+        assert_eq!(
+            cookie("POST /s3cret/saml/sso HTTP/1.1\r\nAccept: text/html"),
+            "Set-Cookie: tunnelr-secret=s3cret; Path=/; HttpOnly; SameSite=Lax\r\n"
+        );
+        assert_eq!(cookie("POST /s3cret/hook HTTP/1.1\r\nAccept: */*"), "");
+        assert_eq!(
+            cookie("POST /a HTTP/1.1\r\nAccept: text/html\r\nCookie: tunnelr-secret=s3cret"),
+            ""
+        );
     }
 
     #[test]
@@ -301,10 +342,11 @@ mod tests {
         };
         let expect = |body: &str, more| {
             let head = "POST /a HTTP/1.1\r\nContent-Length: 4\r\nConnection: close\r\n\r\n";
-            Some(Admission::Forward(
-                format!("{head}{body}").into_bytes(),
+            Some(Admission::Forward {
+                request: format!("{head}{body}").into_bytes(),
                 more,
-            ))
+                cookie: String::new(),
+            })
         };
         let head = "POST /s3cret/a HTTP/1.1\r\nContent-Length: 4\r";
         assert_eq!(send(&[head, "\n\r", "\nab"]), expect("ab", 2));

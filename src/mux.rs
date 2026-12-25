@@ -71,16 +71,27 @@ pub struct Mux {
 
 /// What a new stream is bound to.
 pub enum Opened {
-    /// A TCP connection, the bytes to write to it first and how many more of
-    /// the stream may follow (the rest is dropped).
-    Connection(TcpStream, Vec<u8>, u64),
+    Connection {
+        conn: TcpStream,
+        /// Written to the connection before the data of the stream.
+        first: Vec<u8>,
+        /// How much more of the stream may follow, the rest is dropped.
+        allowed: u64,
+        /// Put after the first line that the connection sends.
+        insert: Vec<u8>,
+    },
     /// No connection: the stream gets these bytes and is closed.
     Answer(Vec<u8>),
 }
 
 impl From<TcpStream> for Opened {
     fn from(conn: TcpStream) -> Self {
-        Opened::Connection(conn, Vec::new(), u64::MAX)
+        Opened::Connection {
+            conn,
+            first: Vec::new(),
+            allowed: u64::MAX,
+            insert: Vec::new(),
+        }
     }
 }
 
@@ -316,8 +327,13 @@ impl Mux {
         receiver: mpsc::Receiver<Vec<u8>>,
         stats: Option<Arc<Stats>>,
     ) {
-        let (conn, first, mut allowed) = match connector(&receiver) {
-            Ok(Opened::Connection(conn, first, allowed)) => (conn, first, allowed),
+        let (conn, first, mut allowed, mut insert) = match connector(&receiver) {
+            Ok(Opened::Connection {
+                conn,
+                first,
+                allowed,
+                insert,
+            }) => (conn, first, allowed, insert),
             Ok(Opened::Answer(answer)) => {
                 let _ = self.send_data(id, &answer);
                 self.close_stream(id, true);
@@ -365,7 +381,19 @@ impl Mux {
                     if let Some(stats) = &stats {
                         stats.bytes_read.fetch_add(n as u64, Ordering::SeqCst);
                     }
-                    if self.send_data(id, &buffer[..n]).is_err() {
+                    let data = &buffer[..n];
+                    let line_end = match insert.is_empty() {
+                        true => None,
+                        false => data.iter().position(|b| *b == b'\n'),
+                    };
+                    let sent = match line_end {
+                        Some(end) => {
+                            let (line, rest) = data.split_at(end + 1);
+                            self.send_data(id, &[line, &std::mem::take(&mut insert), rest].concat())
+                        }
+                        None => self.send_data(id, data),
+                    };
+                    if sent.is_err() {
                         break;
                     }
                 }

@@ -17,7 +17,8 @@ answer.**
 - The secret is taken out of the path, the app gets the rest.
 - A page opened in a browser (a `GET` that accepts `text/html`) under the secret is redirected to its
   path without it, with the cookie (`HttpOnly; SameSite=Lax`, and `Secure` when `--url` is `https://`).
-  All other requests are answered in place.
+  All other requests are answered in place. A form that a browser posts under the secret (the SAML POST
+  binding) gets the cookie added to the answer of the app, so the page it leads to opens.
 - The check runs in the client: the secret stays on the machine of the app, and the server and the
   protocol do not change.
 - Every request is checked. A proxy in front may send requests of many visitors over one connection, so
