@@ -40,8 +40,8 @@ pub fn base64(bytes: &[u8]) -> String {
 
 /// `Sec-WebSocket-Accept` for a `Sec-WebSocket-Key`.
 pub fn accept_key(key: &str) -> String {
-    let digest = ring::digest::digest(
-        &ring::digest::SHA1_FOR_LEGACY_USE_ONLY,
+    let digest = aws_lc_rs::digest::digest(
+        &aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY,
         format!("{}{GUID}", key.trim()).as_bytes(),
     );
     base64(digest.as_ref())
@@ -284,7 +284,7 @@ pub fn connect(host: &str, port: u16, path: &str, secure: bool) -> io::Result<So
 }
 
 fn tls_split(host: &str, mut tcp: TcpStream) -> io::Result<(Box<dyn Read + Send>, Writer)> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };

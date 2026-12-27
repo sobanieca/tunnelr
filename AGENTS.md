@@ -9,8 +9,8 @@ working with code in this repository.
 VPS. One binary works as the server (on the VPS) and as the client (on the local
 machine). It's written in Rust and distributed as a single binary. Keep the
 dependency list minimal: `ureq` (HTTP for updates and the public IP lookup),
-`rustls` + `webpki-roots` (`wss://` connections), `ring` (HMAC, SHA-1, random)
-and `libc`. All of them except `libc` are already used by `ureq`. JSON,
+`rustls` + `webpki-roots` (`wss://` connections), `aws-lc-rs` (HMAC, SHA-1,
+random) and `libc`. All of them except `libc` are already used by `ureq`. JSON,
 WebSocket, the HTTP API, argument parsing and colors are implemented in the
 crate itself.
 

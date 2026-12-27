@@ -1,3 +1,10 @@
+# 0.8.1
+
+- `wss://` connections offer post-quantum key exchange (X25519MLKEM768): TLS,
+  HMAC and random numbers use `aws-lc-rs` instead of `ring`. Keys and saved
+  connections work as before
+- Security fixes of `rustls` and the root certificates
+
 # 0.8.0
 
 - Breaking change: `--secret-path` is removed, it made tunnelr too complex. A

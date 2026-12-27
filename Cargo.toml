@@ -1,6 +1,6 @@
 [package]
 name = "tunnelr"
-version = "0.8.0"
+version = "0.8.1"
 edition = "2024"
 description = "Expose ports of your local machine through a cheap VPS"
 license = "MIT"
@@ -8,16 +8,16 @@ repository = "https://github.com/sobanieca/tunnelr"
 publish = false
 
 [dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 libc = "0.2"
-ring = "0.17"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12", "logging"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 webpki-roots = "1"
 
 [workspace]
 members = ["xtask"]
 
-[profile.dev.package.ring]
+[profile.dev.package.aws-lc-sys]
 opt-level = 3
 
 [profile.release]
